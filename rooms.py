@@ -34,3 +34,9 @@ DONUT = np.array(
     ],
     dtype=np.int64,
 )
+
+
+MAZE = np.array(
+    []
+)
+

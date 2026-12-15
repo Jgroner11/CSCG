@@ -9,5 +9,5 @@ from CSCG_helpers import Reasoning
 if __name__ == "__main__":
     exp = Experiment.get("grid")
     exp.visualize(
-        plan_method = Reasoning.STP8
+        plan_method = Reasoning.STP5_1
     )
