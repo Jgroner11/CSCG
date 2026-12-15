@@ -1,3 +1,4 @@
+import inspect
 import math
 import os
 import pickle
@@ -598,59 +599,227 @@ class Reasoning:
         return v_, T_, v_accum
 
     @staticmethod
-    def STP3(v, T, v_accum):
+    def STP5(v, T, v_accum):
         """
-        Propogate activity forward and depress traversed weights.
-        refactory period implemented by maintaining a memory of every neuron which fired
+        propogate activity forward, implement refactory with v_accum
+        weight changes take into account relationship between pre and post
+        only do LTD of pre post pairing, not also LTP of post-pre pairing
 
         """
+
+        
         v_ = np.zeros(v.shape)
 
         for a in range(T.shape[0]):
             v_ += v @ T[a]
+
         v_ = np.minimum(np.maximum(v_, 0), 1)
         v_ -= v_accum
         v_ = np.minimum(np.maximum(v_, 0), 1)
-
         v_accum += v
 
-        ve = np.tile(v, (len(v), 1)).T
-
         T_ = np.zeros(T.shape)
+
+        LTD = np.outer(v, v_)
+
         for a in range(T.shape[0]):
-            T_[a] = T[a] - ve * T[a]
+            T_[a] = T[a] - LTD
+
+        # T_ = np.minimum(np.maximum(T_, -1), 1)
 
         return v_, T_, v_accum
 
     @staticmethod
-    def STP4(v, T):
+    def STP5_1(v, T, v_accum):
         """
-        Propogate activity forward and depress traversed weights.
-        Weights bounded between 0, 1
-        nodes bounded between -1, 1
-        refactory period implemented by making each neuron subtract its activity from the previous step
+        propogate activity forward, implement refactory with v_accum
+        weight changes take into account relationship between pre and post
+        only do LTD of pre post pairing, not also LTP of post-pre pairing
+        WSTDP (Meesen), multiply by weight
+        
         """
 
-        print(v)
-        print(T)
+        
         v_ = np.zeros(v.shape)
 
         for a in range(T.shape[0]):
             v_ += v @ T[a]
-        
-        v_ -= v / 2.0
-        v_ = np.minimum(np.maximum(v_, -1), 1)
 
-        ve = np.tile(v, (len(v), 1)).T
+        v_ = np.minimum(np.maximum(v_, 0), 1)
+        v_ -= v_accum
+        v_ = np.minimum(np.maximum(v_, 0), 1)
+        v_accum += v
 
         T_ = np.zeros(T.shape)
-        for a in range(T.shape[0]):
-            T_[a] = T[a] - ve * T[a]
 
-        T_ = np.minimum(np.maximum(T_, 0), 1)
+        LTD = np.outer(v, v_)
+
+        for a in range(T.shape[0]):
+            T_[a] = T[a] - T[a] * LTD
+
+        # T_ = np.minimum(np.maximum(T_, -1), 1)
+
+        return v_, T_, v_accum
+
+    @staticmethod
+    def STP9(v, T, v_prev):
+        """
+        propogate activity forward, implement refactory with v_accum
+        weight changes take into account relationship between pre and post
+        only do LTD of pre post pairing, not also LTP of post-pre pairing
+
+        """
+        
+        v_ = np.zeros(v.shape)
+
+        for a in range(T.shape[0]):
+            v_ += v @ T[a]
+
+        v_ = np.minimum(np.maximum(v_, 0), 1)
+        v_ -= v_prev
+        v_ = np.minimum(np.maximum(v_, 0), 1)
+        v_prev = v
+
+        T_ = np.zeros(T.shape)
+
+        LTD = np.outer(v, v_)
+        
+
+        for a in range(T.shape[0]):
+            T_[a] = T[a] - np.abs(T[a]) * LTD
+
+        # T_ = np.minimum(np.maximum(T_, -1), 1)
+
+        return v_, T_, v_prev
+
+    @staticmethod
+    def STP6(v, T, v_accum):
+        """
+        propogate activity forward
+        weight changes take into account relationship between pre and post
+        LTD and LTP
+
+        Currently weighted (WSTDP)
+        Currently fails on dloop only because it doesn't zero out the weights on wavefront collision
+
+        """
+
+            
+        v_ = np.zeros(v.shape)
+
+        for a in range(T.shape[0]):
+            v_ += v @ T[a]
+
+        v_ = np.minimum(np.maximum(v_, 0), 1)
+        v_ -= v_accum
+        v_ = np.minimum(np.maximum(v_, 0), 1)
+        v_accum += v
+
+        T_ = np.zeros(T.shape)
+
+        LTD = np.outer(v, v_)
+        LTP = np.outer(v_, v)
+
+        for a in range(T.shape[0]):
+            T_[a] = T[a] - (abs(T[a]) * LTD) + (LTP * abs(T[a]))
+            print(T_[a])
+
+        # T_ = np.minimum(np.maximum(T_, -1), 1)
+
+        print(v_accum)
+
+        return v_, T_, v_accum
+
+    @staticmethod
+    def STP7(v, T,):
+        """
+        propogate activity forward
+        weight changes take into account relationship between pre and post
+        only do LTD of pre post pairing, not also LTP of post-pre pairing
+        refactory period implemented via self weights
+
+        Currently doesn't work, activity never zeros out
+        """
+
+        v_ = v.copy()
+
+        for a in range(T.shape[0]):
+            T[a] *= 1 - np.eye(v.shape[0]) # Zero out self loops
+            v_ += v @ T[a]
+
+        v_ += np.minimum(v @ (-2 * np.eye(v.shape[0])), 0) # make all self loops negative, min to prevent negative v value from causing increase in activity
+
+        v_ = np.minimum(np.maximum(v_, -1), 1)
+
+        T_ = np.zeros(T.shape)
+
+        LTD = np.outer(v, v_)
+        LTP = np.outer(v_, v)
+
+        for a in range(T.shape[0]):
+            T_[a] = T[a] - LTD
+
+        # T_ = np.minimum(np.maximum(T_, -1), 1)
+
+
         return v_, T_
 
-    
+
+    @staticmethod
+    def STP8(v, T):
+        """
+        Switch to membrane potential model
+        propogate activity forward
+        weight changes take into account relationship between pre and post
+        only do LTD of pre post pairing, not also LTP of post-pre pairing
+        Try with no clamping or -1, 0 1 clamping
+
+        Doesn't work
+        """
+
+        
+        v_ = v.copy()
+
+        for a in range(T.shape[0]):
+            v_ += v @ T[a] - np.maximum(100 * v, 0)
+
+        v_ = np.minimum(np.maximum(v_, -1), 1)
+        T_ = np.zeros(T.shape)
+
+        LTD = np.outer(v, v_)
+        LTP = np.outer(v_, v)
+
+        for a in range(T.shape[0]):
+            T_[a] = T[a] + LTP - LTD
+
+        # T_ = np.minimum(np.maximum(T_, -1), 1)
+
+
+        return v_, T_
+
+
+    @staticmethod
+    def wrap(plan_method):
+        """Return a (v, T) -> (v, T) callable regardless of whether plan_method
+        takes an extra v_accum or v_prev argument.  The extra state is
+        initialised to zeros on the first call and carried forward internally."""
+        params = list(inspect.signature(plan_method).parameters)
+        if len(params) == 2:
+            # e.g. STP1, STP4, STP5 — no extra state needed
+            return plan_method
+
+        # Third parameter is either v_accum or v_prev — same treatment: a
+        # zero vector that is updated and threaded through between calls.
+        extra_state = [None]
+
+        def stateful(v, T):
+            if extra_state[0] is None:
+                extra_state[0] = np.zeros(v.shape)
+            v_, T_, extra_state[0] = plan_method(v, T, extra_state[0])
+            return v_, T_
+
+        return stateful
+
     @staticmethod
     def propogate(v, T, v_init):
         """Propagate activity forward through all action transitions and clip values to the unit interval."""

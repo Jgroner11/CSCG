@@ -273,9 +273,7 @@ def plot_reasoning_then_planning(
     mode = "Wavefront"
     t = 0
 
-    # Detect whether plan_method needs v_accum and initialise it
-    needs_accum = "v_accum" in inspect.signature(plan_method).parameters
-    v_accum = np.zeros(sum(model.n_clones)) if needs_accum else None
+    plan_method = Reasoning.wrap(plan_method)
 
     fig, ax, img_display = _make_activity_figure(
         model,
@@ -292,18 +290,14 @@ def plot_reasoning_then_planning(
     )
 
     def update_image(event):
-        nonlocal mode, t, values, transition_weights, initial_values, v_accum
+        nonlocal mode, t, values, transition_weights, initial_values
         if event.key == "q":
             plt.close(event.canvas.figure)
             return
         if event.key == "n":
             t += 1
             if mode == "Wavefront":
-                if needs_accum:
-                    result = plan_method(values, transition_weights, v_accum)
-                    values, transition_weights, v_accum = result
-                else:
-                    values, transition_weights = plan_method(values, transition_weights)
+                values, transition_weights = plan_method(values, transition_weights)
             else:
                 values = Reasoning.propogate(values, transition_weights, initial_values)
                 print("chosen action", Reasoning.select_action(values, transition_weights), "\n")
@@ -369,8 +363,7 @@ def plot_reasoning_then_planning_per_action(
     mode = "Wavefront"
     t = 0
     n_actions = transition_weights.shape[0]
-    needs_accum = "v_accum" in inspect.signature(plan_method).parameters
-    v_accum = np.zeros(sum(model.n_clones)) if needs_accum else None
+    plan_method = Reasoning.wrap(plan_method)
 
     # Compute shared node layout once from the full graph so all panels line up
     base_image = image_path.replace(".png", "-base.png")
@@ -416,18 +409,14 @@ def plot_reasoning_then_planning_per_action(
     _add_key_legend(fig, "Controls: n - step | m - switch to planning | q - quit")
 
     def update_image(event):
-        nonlocal mode, t, values, transition_weights, initial_values, v_accum
+        nonlocal mode, t, values, transition_weights, initial_values
         if event.key == "q":
             plt.close(event.canvas.figure)
             return
         if event.key == "n":
             t += 1
             if mode == "Wavefront":
-                if needs_accum:
-                    result = plan_method(values, transition_weights, v_accum)
-                    values, transition_weights, v_accum = result
-                else:
-                    values, transition_weights = plan_method(values, transition_weights)
+                values, transition_weights = plan_method(values, transition_weights)
             else:
                 values = Reasoning.propogate(values, transition_weights, initial_values)
                 print("chosen action", Reasoning.select_action(values, transition_weights), "\n")

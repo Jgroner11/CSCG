@@ -7,7 +7,7 @@ from CSCG_helpers import Reasoning
 # Experiment.comparison(["loop", "dloop"])
 
 if __name__ == "__main__":
-    exp = Experiment.get("granular")
+    exp = Experiment.get("grid")
     exp.visualize(
-        plan_method = Reasoning.STP4
+        plan_method = Reasoning.STP8
     )

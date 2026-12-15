@@ -10,11 +10,11 @@ from rooms import DONUT, GRANULAR_ROOM, SIMPLE_GRANULAR_ROOM
 
 if __name__ == "__main__":
     exp = Experiment(
-        name="simple_room",
-        room=SIMPLE_GRANULAR_ROOM,
+        name="two_node",
+        graph="2node",
         plan_method=Reasoning.STP1,
-        starts=[73],
-        targets=[28],
+        starts=[0],
+        targets=[1],
     )
 
     exp.run()

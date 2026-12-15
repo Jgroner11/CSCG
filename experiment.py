@@ -97,7 +97,7 @@ class Experiment:
         self.actions = None if actions is None else np.asarray(actions, dtype=np.int64)
         self.starts = self._as_list(starts)
         self.targets = self._as_list(targets)
-        self.plan_method = plan_method
+        self.plan_method = Reasoning.wrap(plan_method)
         self.seq_length = seq_length
         self.n_clones = n_clones
         self.seed = seed
