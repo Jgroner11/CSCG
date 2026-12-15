@@ -54,7 +54,8 @@ def datagen_structured_obs_room(
     np.random.seed(seed)
     H, W = room.shape
     if start_r is None or start_c is None:
-        start_r, start_c = np.random.randint(H), np.random.randint(W)
+        open_cells = np.argwhere(room != -1)
+        start_r, start_c = open_cells[np.random.randint(len(open_cells))]
 
     actions = np.zeros(length, int)
     x = np.zeros(length, int)  # observations
