@@ -1,5 +1,8 @@
 __pycache__
 .vscode
-models
+models/*
+!models/maze_mini.pkl
 experiments/*
 !experiments/.gitkeep
+!experiments/maze_mini/
+experiments/maze_mini/*.png
