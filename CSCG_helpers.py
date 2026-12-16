@@ -427,14 +427,16 @@ class Plotting:
     
     @staticmethod
     def plot_room(room, pos=None, t=None):
-        room = room.copy()
+        """Draw a room with one color per observation and walls (-1) in black."""
         fig, ax = plt.subplots()
         text = None
         n_emissions = np.max(room) + 1
+        cmap = colors.ListedColormap(Plotting.custom_colors[:n_emissions])
+        cmap.set_bad("black")
+        # Mask walls and fix the range so observation k always gets custom_colors[k]
+        ax.matshow(np.ma.masked_equal(room, -1), cmap=cmap, vmin=0, vmax=n_emissions - 1)
         if pos is not None:
-            cmap = colors.ListedColormap(Plotting.custom_colors[:n_emissions])
             r, c = pos
-            ax.matshow(room, cmap=cmap)
             if t is None:
                 ax.set_title(f'current position: ({r},{c})')
             else:
@@ -442,10 +444,7 @@ class Plotting:
             ax.set_xlabel('0: left, 1: right, 2: up, 3: down')
             ASCII_person = "O\n/|\\\n/ \\"
             text = ax.text(c, r, ASCII_person, va='center', ha='center', color='black')
-        else:
-            cmap = colors.ListedColormap(Plotting.custom_colors[:n_emissions])
-            ax.matshow(room, cmap=cmap)
-            
+
         return fig, ax, text
 
     @staticmethod

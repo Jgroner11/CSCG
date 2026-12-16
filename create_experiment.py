@@ -5,16 +5,19 @@ import matplotlib.pyplot as plt
 
 from CSCG_helpers import Plotting, Reasoning
 from experiment import Experiment
-from rooms import DONUT, GRANULAR_ROOM, SIMPLE_GRANULAR_ROOM
+from rooms import DONUT, GRANULAR_ROOM, SIMPLE_GRANULAR_ROOM, MAZE, MAZE_MINI
 
 
 if __name__ == "__main__":
     exp = Experiment(
-        name="two_node",
-        graph="2node",
-        plan_method=Reasoning.STP1,
-        starts=[0],
-        targets=[1],
+        name="maze_mini",
+        room=MAZE_MINI,
+        plan_method=Reasoning.STP5_1,
+        n_clones=30,
+        retrain_model=True,
+        seq_length=15000,
+        wavefront_steps=50,
+        planning_steps=50,
     )
 
     exp.run()
