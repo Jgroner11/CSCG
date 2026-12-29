@@ -1,7 +1,7 @@
 {
   "name": "maze_mini",
-  "created_at": "2026-12-16T21:19:14",
-  "model_path": "models/maze_mini.pkl",
+  "created_at": "2026-12-29T15:48:37",
+  "model_path": "models\\maze_mini.pkl",
   "starts": [],
   "targets": [],
   "seq_length": 15000,

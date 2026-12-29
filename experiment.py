@@ -95,6 +95,7 @@ class Experiment:
         self.T = None if T is None else np.asarray(T, dtype=float)
         self.observations = None if observations is None else np.asarray(observations, dtype=np.int64)
         self.actions = None if actions is None else np.asarray(actions, dtype=np.int64)
+        self.positions = None  # (row, col) of the agent at each step of a room's training walk
         self.starts = self._as_list(starts)
         self.targets = self._as_list(targets)
         self.plan_method = Reasoning.wrap(plan_method)
@@ -155,7 +156,7 @@ class Experiment:
                 )
             from visualize_stp import setup_navigation_model
 
-            self.model, self.observations, self.actions, _rc, self.room, _cmap = setup_navigation_model(
+            self.model, self.observations, self.actions, self.positions, self.room, _cmap = setup_navigation_model(
                 selected_room=self.room,
                 name=self.name,
                 retrain_models=self.retrain_model,
@@ -357,6 +358,8 @@ class Experiment:
             arrays["observations"] = self.observations
         if self.actions is not None:
             arrays["actions"] = self.actions
+        if self.positions is not None:
+            arrays["positions"] = self.positions
         if self.decoded_states is None and self.model is not None and self.observations is not None and self.actions is not None:
             self.decoded_states = self.model.decode(self.observations, self.actions)[1]
         if self.decoded_states is not None:
@@ -387,6 +390,7 @@ class Experiment:
         self.transition_weights = arrays["transition_weights"] if "transition_weights" in arrays else self.T
         self.observations = arrays["observations"] if "observations" in arrays else self.observations
         self.actions = arrays["actions"] if "actions" in arrays else self.actions
+        self.positions = arrays["positions"] if "positions" in arrays else self.positions
         self.decoded_states = arrays["decoded_states"] if "decoded_states" in arrays else self.decoded_states
         self.wavefront_values = list(arrays["wavefront_values"]) if "wavefront_values" in arrays else []
         self.planning_values = list(arrays["planning_values"]) if "planning_values" in arrays else []

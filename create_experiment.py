@@ -14,7 +14,7 @@ if __name__ == "__main__":
         room=MAZE_MINI,
         plan_method=Reasoning.STP5_1,
         n_clones=30,
-        retrain_model=True,
+        retrain_model=False,
         seq_length=15000,
         wavefront_steps=50,
         planning_steps=50,
