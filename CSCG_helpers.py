@@ -274,7 +274,7 @@ class Plotting:
     
     @staticmethod
     def plot_graph(
-        chmm, x, a, output_file, cmap=cm.Spectral, multiple_episodes=False, vertex_size=30, flip=None, rotation = 0., states=None
+        chmm, x, a, output_file, cmap=None, multiple_episodes=False, vertex_size=30, flip=None, rotation = 0., states=None
     ):
         n_clones = chmm.n_clones
         if states is None:
@@ -298,10 +298,15 @@ class Plotting:
             node_labels = np.arange(x.max() + 1).repeat(n_clones)[v]
         if multiple_episodes:
             node_labels -= 1
-        label_max = node_labels.max()
-        if label_max == 0:
-            label_max = 1
-        colors = [cmap(nl)[:3] for nl in node_labels / label_max]
+        if cmap is None and node_labels.max() < len(Plotting.custom_colors):
+            # Default: the room's observation colours, matching plot_room and plot_transition_matrix
+            colors = [tuple(Plotting.custom_colors[nl]) for nl in node_labels]
+        else:
+            cmap = cm.Spectral if cmap is None else cmap
+            label_max = node_labels.max()
+            if label_max == 0:
+                label_max = 1
+            colors = [cmap(nl)[:3] for nl in node_labels / label_max]
 
         layout = [Plotting.flip(x, y, flip) for x, y in g.layout("kamada_kawai")]
         layout = [Plotting.rotate(x, y, 90 * rotation) for x, y in layout]
@@ -440,6 +445,51 @@ class Plotting:
 
         return out, layout
     
+    @staticmethod
+    def plot_transition_matrix(chmm, output_file=None):
+        """Draw a CSCG's learned model as one matrix: T averaged over actions
+        (row = current clone, column = next clone, value = transition probability
+        under a uniform random walk). Clones are stored in observation blocks, so
+        bars along the top and left, in the room's observation colours, mark which
+        observation each clone emits. Saves to output_file if given; returns fig, ax."""
+        from mpl_toolkits.axes_grid1 import make_axes_locatable
+
+        A = chmm.T.mean(0)
+        n_clones = np.asarray(chmm.n_clones)
+        clone_obs = np.repeat(np.arange(len(n_clones)), n_clones)  # observation emitted by each clone
+        edges = np.cumsum(n_clones)[:-1] - 0.5                      # block boundaries, in cell coordinates
+        ticks = np.concatenate([[0], np.cumsum(n_clones)])          # clone index at each block edge: 0, 30, ...
+
+        fig, ax = plt.subplots(figsize=(6, 6))
+        image = ax.imshow(A, cmap="hot", vmin=0, vmax=1, interpolation="nearest")
+        for e in edges:
+            ax.axhline(e, color="#bbbbbb", linewidth=0.5)
+            ax.axvline(e, color="#bbbbbb", linewidth=0.5)
+        ax.set_xticks([])
+        ax.set_yticks([])
+
+        obs_cmap = colors.ListedColormap(Plotting.custom_colors[:len(n_clones)])
+        divider = make_axes_locatable(ax)
+        top = divider.append_axes("top", size="4%", pad=0.04)
+        left = divider.append_axes("left", size="4%", pad=0.04)
+        scale = divider.append_axes("right", size="4%", pad=0.15)
+        top.imshow(clone_obs[None, :], cmap=obs_cmap, vmin=0, vmax=len(n_clones) - 1, aspect="auto", interpolation="nearest")
+        left.imshow(clone_obs[:, None], cmap=obs_cmap, vmin=0, vmax=len(n_clones) - 1, aspect="auto", interpolation="nearest")
+        for bar in (top, left):
+            bar.set_xticks([])
+            bar.set_yticks([])
+        left.set_yticks(ticks - 0.5, ticks)
+        top.xaxis.tick_top()
+        top.xaxis.set_label_position("top")
+        top.set_xticks(ticks - 0.5, ticks)
+        top.set_xlabel("next clone", fontsize=11)
+        left.set_ylabel("current clone", fontsize=11)
+        fig.colorbar(image, cax=scale, label="transition probability")
+
+        if output_file is not None:
+            fig.savefig(output_file, bbox_inches="tight", transparent=True)
+        return fig, ax
+
     @staticmethod
     def plot_room(room, pos=None, t=None, ax=None, labels=True):
         """Draw a room with one color per observation and walls (-1) in black.
