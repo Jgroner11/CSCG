@@ -319,6 +319,22 @@ class Experiment:
 
         return written
 
+    def walk(self, start=0, stop=None, mode="keys", output_file=None, step_duration=0.6, **kwargs):
+        """Show the room's training walk, steps start to stop - 1, with the ASCII mouse
+        and the data sequence (observations and actions) building up below the maze.
+
+        mode="keys" steps through it in a window; mode="animate" saves a GIF to
+        output_file, showing each step for step_duration seconds. Other arguments go to Plotting.walk (loop, dpi).
+        """
+        if self.room is None or self.positions is None:
+            raise ValueError(
+                f"Experiment '{self.name}' has no room walk positions; re-run it to save them."
+            )
+        return Plotting.walk(
+            self.room, self.positions, start, stop, mode=mode, output_file=output_file,
+            step_duration=step_duration, actions=self.actions, **kwargs
+        )
+
     def add_note(self, txt):
         self.notes.append({"created_at": datetime.now().isoformat(timespec="seconds"), "text": txt})
         self.save_artifacts()

@@ -222,6 +222,21 @@ def _annotate_edge_labels(output_file, g, layout, curved_vals, edge_labels,
 
 
 class Plotting:
+    # ASCII agent drawn at the current position by plot_room / redraw_room
+    # ASCII_person = "O\n/|\\\n/ \\"
+    ASCII_mouse = """()-()\n\\"/\n`"""
+    ASCII_fontsize = 11  # small enough for the mouse to fit inside one room cell
+    ASCII_linespacing = 1.0
+    ASCII_drop = 0.42  # shift down by this many font sizes: centring the text box leaves the ink high
+
+    @staticmethod
+    def _draw_mouse(ax, r, c):
+        """Draw the ASCII mouse with its ink centred on cell (r, c); returns the text."""
+        from matplotlib.transforms import offset_copy
+        drop = offset_copy(ax.transData, fig=ax.figure, y=-Plotting.ASCII_drop * Plotting.ASCII_fontsize, units="points")
+        return ax.text(c, r, Plotting.ASCII_mouse, va='center', ha='center', color='black',
+                       fontsize=Plotting.ASCII_fontsize, linespacing=Plotting.ASCII_linespacing, transform=drop)
+
     custom_colors = (
         np.array(
             [
@@ -426,44 +441,156 @@ class Plotting:
         return out, layout
     
     @staticmethod
-    def plot_room(room, pos=None, t=None):
-        """Draw a room with one color per observation and walls (-1) in black."""
-        fig, ax = plt.subplots()
+    def plot_room(room, pos=None, t=None, ax=None, labels=True):
+        """Draw a room with one color per observation and walls (-1) in black.
+        With pos, also draw the ASCII mouse there. ax draws into an existing axes;
+        labels=False leaves out the axis ticks, the position title and the action key."""
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
         text = None
         n_emissions = np.max(room) + 1
         cmap = colors.ListedColormap(Plotting.custom_colors[:n_emissions])
         cmap.set_bad("black")
         # Mask walls and fix the range so observation k always gets custom_colors[k]
         ax.matshow(np.ma.masked_equal(room, -1), cmap=cmap, vmin=0, vmax=n_emissions - 1)
+        if not labels:
+            ax.set_axis_off()
         if pos is not None:
             r, c = pos
-            if t is None:
-                ax.set_title(f'current position: ({r},{c})')
-            else:
-                ax.set_title(f'position at t={t}: ({r},{c})')
-            ax.set_xlabel('0: left, 1: right, 2: up, 3: down')
-            ASCII_person = "O\n/|\\\n/ \\"
-            text = ax.text(c, r, ASCII_person, va='center', ha='center', color='black')
+            if labels:
+                if t is None:
+                    ax.set_title(f'current position: ({r},{c})')
+                else:
+                    ax.set_title(f'position at t={t}: ({r},{c})')
+                ax.set_xlabel('0: left, 1: right, 2: up, 3: down')
+            text = Plotting._draw_mouse(ax, r, c)
 
         return fig, ax, text
 
     @staticmethod
-    def redraw_room(fig, ax, pos, old_text=None, t=None):
+    def redraw_room(fig, ax, pos, old_text=None, t=None, labels=True):
 
         r, c = pos
         # room[r, c] = n_emissions
         if old_text is not None:
             old_text.remove()
-        ASCII_person = "O\n/|\\\n/ \\"
-        text = ax.text(c, r, ASCII_person, va='center', ha='center', color='black')
-        if t is None:
-            ax.set_title(f'current position: ({r},{c})')
-        else:
-            ax.set_title(f'position at t={t}: ({r},{c})')
+        text = Plotting._draw_mouse(ax, r, c)
+        if labels:
+            if t is None:
+                ax.set_title(f'current position: ({r},{c})')
+            else:
+                ax.set_title(f'position at t={t}: ({r},{c})')
 
         fig.canvas.draw()
         return text
-    
+
+    ACTION_ARROWS = ("\u2190", "\u2192", "\u2191", "\u2193")  # actions 0: left, 1: right, 2: up, 3: down
+
+    @staticmethod
+    def draw_sequence(ax, observations, actions, n_slots):
+        """Draw a data sequence as a row of observation-coloured squares with the
+        action taken between each pair, e.g. [obs] -> [obs] v [obs].
+
+        observations has one more entry than actions (each action leads to the next
+        observation). n_slots fixes the row's length, so a growing sequence keeps its
+        place as it fills in from the left.
+        """
+        gap = 0.6  # space for an action arrow between squares
+        ax.clear()
+        ax.set_axis_off()
+        ax.set_xlim(-0.1, n_slots * (1 + gap) - gap + 0.1)
+        ax.set_ylim(-0.1, 1.1)
+        ax.set_aspect("equal")
+        for i, obs in enumerate(observations):
+            x = i * (1 + gap)
+            ax.add_patch(plt.Rectangle((x, 0), 1, 1, facecolor=Plotting.custom_colors[obs], edgecolor="#555555", linewidth=0.8))
+            if i < len(actions):
+                ax.text(x + 1 + gap / 2, 0.5, Plotting.ACTION_ARROWS[actions[i]], ha="center", va="center", fontsize=11)
+
+    @staticmethod
+    def walk(room, positions, start=0, stop=None, mode="keys", output_file=None,
+             step_duration=0.6, loop=False, dpi=None, actions=None, max_sequence=20):
+        """Move the ASCII mouse through a walk, steps start to stop - 1.
+
+        With actions, a row under the maze builds up the data sequence step by step:
+        the colour seen at each step, with the action taken between them. In key mode
+        it shows the most recent max_sequence steps.
+
+        mode="keys": step through it in a window (n next, b back, q quit), with
+        position title and action key.
+        mode="animate": save it as an animated GIF to output_file, without labels, one
+        frame per step, each shown for step_duration seconds; it plays once unless
+        loop=True. dpi sets the GIF's resolution (matplotlib's default is 100).
+        """
+        stop = len(positions) if stop is None else stop
+        labels = mode != "animate"
+        if actions is None:
+            fig, ax, text = Plotting.plot_room(room, pos=tuple(positions[start]), t=start, labels=labels)
+            seq_ax = None
+        else:
+            fig = plt.figure(figsize=(6.4, 6.4))
+            ax = fig.add_axes([0.03, 0.22, 0.94, 0.72 if labels else 0.76])
+            seq_ax = fig.add_axes([0.03, 0.03, 0.94, 0.15])
+            _, _, text = Plotting.plot_room(room, pos=tuple(positions[start]), t=start, ax=ax, labels=labels)
+        n_slots = min(stop - start, max_sequence)
+        state = {"t": start, "text": text}
+
+        def update(t):
+            # Shared by both modes: redraw everything for step t
+            state["t"] = t
+            state["text"] = Plotting.redraw_room(
+                fig, ax, tuple(positions[t]), old_text=state["text"], t=t, labels=labels
+            )
+            if seq_ax is not None:
+                first = max(start, t - n_slots + 1)
+                seen = [room[r, c] for r, c in positions[first:t + 1]]
+                Plotting.draw_sequence(seq_ax, seen, actions[first:t], n_slots)
+            return [state["text"]]
+
+        update(start)
+
+        if mode == "keys":
+            def on_key(event):
+                t = state["t"]
+                if event.key == "q":
+                    plt.close(fig)
+                elif event.key == "n" and t < stop - 1:
+                    update(t + 1)
+                elif event.key == "b" and t > start:
+                    update(t - 1)
+
+            fig.canvas.mpl_connect("key_press_event", on_key)
+            plt.show()
+            return fig
+
+        if mode == "animate":
+            if output_file is None:
+                raise ValueError('mode="animate" needs an output_file, e.g. "figures/walk.gif".')
+            from matplotlib.animation import FuncAnimation, PillowWriter
+
+            anim = FuncAnimation(fig, update, frames=range(start, stop), interval=step_duration * 1000, repeat=False)
+            anim.save(output_file, writer=PillowWriter(fps=1 / step_duration), dpi=dpi)
+            plt.close(fig)
+            if not loop:
+                Plotting._play_gif_once(output_file)
+            return output_file
+
+        raise ValueError(f'mode must be "keys" or "animate", not {mode!r}.')
+
+    @staticmethod
+    def _play_gif_once(path):
+        """Rewrite a GIF without its loop setting, so viewers play it once and stop on the last frame."""
+        from PIL import Image, ImageSequence
+
+        with Image.open(path) as im:
+            duration = im.info.get("duration", 100)
+            frames = [frame.copy() for frame in ImageSequence.Iterator(im)]
+        for frame in frames:
+            frame.info.pop("loop", None)
+        frames[0].save(path, save_all=True, append_images=frames[1:], duration=duration)
+
     def plot_current_obs(room, pos):
         n_emissions = np.max(room) + 1
 
